@@ -141,10 +141,14 @@ function Run-Mode {
 }
 
 Write-Host "Running baseline mode..."
+$baselineStart = Get-Date
 $baselineRaw = Run-Mode -Name "baseline" -Port $BaselinePort -UseCompactHeaders:$false -ObjectCount $Objects -InitialXms $Xms -InitialXmx $Xmx -ExecutableJar $resolvedJar -WorkingDirectory $repoRoot -HttpClient $client
+$baselineElapsed = '{0:mm\:ss\.fff}' -f ((Get-Date) - $baselineStart)
 
 Write-Host "Running compact mode..."
+$compactStart = Get-Date
 $compactRaw = Run-Mode -Name "compact" -Port $CompactPort -UseCompactHeaders:$true -ObjectCount $Objects -InitialXms $Xms -InitialXmx $Xmx -ExecutableJar $resolvedJar -WorkingDirectory $repoRoot -HttpClient $client
+$compactElapsed = '{0:mm\:ss\.fff}' -f ((Get-Date) - $compactStart)
 
 $liveUsedReduction = [int64]($baselineRaw.LiveUsedBytes - $compactRaw.LiveUsedBytes)
 $histogramReduction = [int64]($baselineRaw.HistogramBytes - $compactRaw.HistogramBytes)
@@ -155,18 +159,19 @@ $histPct = if ($baselineRaw.HistogramBytes -ne 0) { [math]::Round(($histogramRed
 $baseline = [PSCustomObject]@{
     Mode = $baselineRaw.Mode
     'Used Megabytes' = Convert-BytesToMegabytes -Bytes $baselineRaw.LiveUsedBytes
-    'Histogram Instances' = $baselineRaw.HistogramInstances.ToString('#,0', [System.Globalization.CultureInfo]::InvariantCulture)
     'Histogram Megabytes' = Convert-BytesToMegabytes -Bytes $baselineRaw.HistogramBytes
+    'Time Taken' = $baselineElapsed
 }
 
 $compact = [PSCustomObject]@{
     Mode = $compactRaw.Mode
     'Used Megabytes' = Convert-BytesToMegabytes -Bytes $compactRaw.LiveUsedBytes
-    'Histogram Instances' = $compactRaw.HistogramInstances.ToString('#,0', [System.Globalization.CultureInfo]::InvariantCulture)
     'Histogram Megabytes' = Convert-BytesToMegabytes -Bytes $compactRaw.HistogramBytes
+    'Time Taken' = $compactElapsed
 }
 
 $result = [PSCustomObject]@{
+    'Histogram Instances' = $baselineRaw.HistogramInstances.ToString('#,0', [System.Globalization.CultureInfo]::InvariantCulture)
     Baseline = $baseline
     Compact = $compact
     Comparison = [PSCustomObject]@{
@@ -179,6 +184,7 @@ $result = [PSCustomObject]@{
 
 ""
 "=== Summary ==="
+[PSCustomObject]@{ 'Histogram Instances' = $result.'Histogram Instances' } | Format-List
 $result.Baseline | Format-List
 $result.Compact | Format-List
 $result.Comparison | Format-List
